@@ -19,6 +19,7 @@ export interface GitHubApiOptions {
   username: string;
   token?: string;
   excludeArchived?: boolean;
+  excludePrivate?: boolean;
 }
 
 export class GitHubApiError extends Error {
@@ -31,10 +32,53 @@ export class GitHubApiError extends Error {
   }
 }
 
+function extractFirstImageFromMarkdown(markdown: string, repoFullName: string): string | null {
+  // Match markdown image syntax: ![alt](url)
+  const mdImageRegex = /!\[([^\]]*)\]\(([^)]+)\)/;
+  const match = markdown.match(mdImageRegex);
+  if (match && match[2]) {
+    let imageUrl = match[2];
+
+    // If it's a relative path, convert to absolute GitHub URL
+    if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
+      // Remove leading ./ or /
+      imageUrl = imageUrl.replace(/^\.?\//, '');
+      // Convert to GitHub raw content URL
+      imageUrl = `https://raw.githubusercontent.com/${repoFullName}/main/${imageUrl}`;
+    }
+
+    return imageUrl;
+  }
+  return null;
+}
+
+async function fetchReadmeImage(fullName: string, token?: string): Promise<string | null> {
+  try {
+    const headers: HeadersInit = {
+      Accept: 'application/vnd.github.v3.raw',
+    };
+
+    if (token) {
+      headers.Authorization = `token ${token}`;
+    }
+
+    const response = await fetch(`https://api.github.com/repos/${fullName}/readme`, { headers });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const readme = await response.text();
+    return extractFirstImageFromMarkdown(readme, fullName);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchUserRepositories(
   options: GitHubApiOptions,
 ): Promise<RepositoryRecord[]> {
-  const { username, token, excludeArchived = false } = options;
+  const { username, token, excludeArchived = false, excludePrivate = false } = options;
 
   if (!username) {
     throw new GitHubApiError('Username is required');
@@ -73,24 +117,32 @@ export async function fetchUserRepositories(
         break;
       }
 
-      const filteredRepos = excludeArchived
-        ? repos.filter((repo) => !repo.archived)
-        : repos;
+      let filteredRepos = repos;
 
-      const mappedRepos = filteredRepos.map((repo) => ({
-        id: String(repo.id),
-        name: repo.name,
-        fullName: repo.full_name,
-        description: repo.description,
-        url: repo.html_url,
-        stars: repo.stargazers_count,
-        forks: repo.forks_count,
-        language: repo.language,
-        isPrivate: repo.private,
-        createdAt: repo.created_at,
-        updatedAt: repo.updated_at,
-      }));
+      if (excludeArchived) {
+        filteredRepos = filteredRepos.filter((repo) => !repo.archived);
+      }
 
+      if (excludePrivate) {
+        filteredRepos = filteredRepos.filter((repo) => !repo.private);
+      }
+
+      // Fetch README images for each repo in parallel
+      const mappedReposPromises = filteredRepos.map(async (repo) => {
+        const readmeImage = await fetchReadmeImage(repo.full_name, token);
+        return {
+          id: String(repo.id),
+          name: repo.name,
+          fullName: repo.full_name,
+          description: repo.description,
+          url: repo.html_url,
+          readmeImage,
+          createdAt: repo.created_at,
+          updatedAt: repo.updated_at,
+        };
+      });
+
+      const mappedRepos = await Promise.all(mappedReposPromises);
       allRepos.push(...mappedRepos);
 
       // If we got fewer repos than perPage, we've reached the end

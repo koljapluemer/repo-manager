@@ -4,10 +4,7 @@ export interface RepositoryRecord {
   fullName: string;
   description: string | null;
   url: string;
-  stars: number;
-  forks: number;
-  language: string | null;
-  isPrivate: boolean;
+  readmeImage: string | null;
   createdAt: string;
   updatedAt: string;
 }
