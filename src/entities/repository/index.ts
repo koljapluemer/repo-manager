@@ -5,6 +5,7 @@ export interface RepositoryRecord {
   description: string | null;
   url: string;
   readmeImage: string | null;
+  nextUpIssues: string[];
   createdAt: string;
   updatedAt: string;
 }

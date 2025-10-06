@@ -134,7 +134,7 @@
               </div>
             </div>
             <div
-              v-if="!repo.description || !repo.readmeImage"
+              v-if="!repo.description || !repo.readmeImage || repo.nextUpIssues.length === 0"
               class="mt-2 flex gap-2"
             >
               <div
@@ -151,6 +151,30 @@
               >
                 <ImageOff class="h-4 w-4 text-warning" />
               </div>
+              <div
+                v-if="repo.nextUpIssues.length === 0"
+                class="tooltip tooltip-top"
+                data-tip="No next-up issues"
+              >
+                <ListTodo class="h-4 w-4 text-warning" />
+              </div>
+            </div>
+            <div
+              v-if="repo.nextUpIssues.length > 0"
+              class="mt-3 space-y-1"
+            >
+              <p class="text-xs font-semibold text-base-content/70">
+                Next Up:
+              </p>
+              <ul class="space-y-1">
+                <li
+                  v-for="(issue, index) in repo.nextUpIssues"
+                  :key="index"
+                  class="text-xs text-base-content/60"
+                >
+                  • {{ issue }}
+                </li>
+              </ul>
             </div>
           </div>
         </a>
@@ -173,7 +197,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Settings, RefreshCw, AlertCircle, ImageOff } from 'lucide-vue-next';
+import { Settings, RefreshCw, AlertCircle, ImageOff, ListTodo } from 'lucide-vue-next';
 
 import { getGitHubSettings } from '../../entities/settings';
 import { getAllRepositories, replaceAllRepositories, type RepositoryRecord } from '../../entities/repository';

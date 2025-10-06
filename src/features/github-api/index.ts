@@ -25,12 +25,12 @@ export interface GitHubApiOptions {
 }
 
 export class GitHubApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode?: number,
-  ) {
+  statusCode?: number;
+
+  constructor(message: string, statusCode?: number) {
     super(message);
     this.name = 'GitHubApiError';
+    this.statusCode = statusCode;
   }
 }
 
@@ -74,6 +74,36 @@ async function fetchReadmeImage(fullName: string, token?: string): Promise<strin
     return extractFirstImageFromMarkdown(readme, fullName);
   } catch {
     return null;
+  }
+}
+
+interface GitHubIssueResponse {
+  title: string;
+}
+
+async function fetchNextUpIssues(fullName: string, token?: string): Promise<string[]> {
+  try {
+    const headers: HeadersInit = {
+      Accept: 'application/vnd.github.v3+json',
+    };
+
+    if (token) {
+      headers.Authorization = `token ${token}`;
+    }
+
+    const response = await fetch(
+      `https://api.github.com/repos/${fullName}/issues?labels=next-up&state=open&per_page=100`,
+      { headers }
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const issues: GitHubIssueResponse[] = await response.json();
+    return issues.map((issue) => issue.title);
+  } catch {
+    return [];
   }
 }
 
@@ -133,9 +163,12 @@ export async function fetchUserRepositories(
         filteredRepos = filteredRepos.filter((repo) => repo.homepage && repo.homepage.trim() !== '');
       }
 
-      // Fetch README images for each repo in parallel
+      // Fetch README images and issues for each repo in parallel
       const mappedReposPromises = filteredRepos.map(async (repo) => {
-        const readmeImage = await fetchReadmeImage(repo.full_name, token);
+        const [readmeImage, nextUpIssues] = await Promise.all([
+          fetchReadmeImage(repo.full_name, token),
+          fetchNextUpIssues(repo.full_name, token),
+        ]);
         return {
           id: String(repo.id),
           name: repo.name,
@@ -143,6 +176,7 @@ export async function fetchUserRepositories(
           description: repo.description,
           url: repo.html_url,
           readmeImage,
+          nextUpIssues,
           createdAt: repo.created_at,
           updatedAt: repo.updated_at,
         };
