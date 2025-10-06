@@ -6,6 +6,7 @@ interface GitHubRepoResponse {
   full_name: string;
   description: string | null;
   html_url: string;
+  homepage: string | null;
   stargazers_count: number;
   forks_count: number;
   language: string | null;
@@ -20,6 +21,7 @@ export interface GitHubApiOptions {
   token?: string;
   excludeArchived?: boolean;
   excludePrivate?: boolean;
+  excludeWithoutWebsite?: boolean;
 }
 
 export class GitHubApiError extends Error {
@@ -78,7 +80,7 @@ async function fetchReadmeImage(fullName: string, token?: string): Promise<strin
 export async function fetchUserRepositories(
   options: GitHubApiOptions,
 ): Promise<RepositoryRecord[]> {
-  const { username, token, excludeArchived = false, excludePrivate = false } = options;
+  const { username, token, excludeArchived = false, excludePrivate = false, excludeWithoutWebsite = false } = options;
 
   if (!username) {
     throw new GitHubApiError('Username is required');
@@ -125,6 +127,10 @@ export async function fetchUserRepositories(
 
       if (excludePrivate) {
         filteredRepos = filteredRepos.filter((repo) => !repo.private);
+      }
+
+      if (excludeWithoutWebsite) {
+        filteredRepos = filteredRepos.filter((repo) => repo.homepage && repo.homepage.trim() !== '');
       }
 
       // Fetch README images for each repo in parallel

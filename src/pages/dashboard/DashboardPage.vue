@@ -26,13 +26,14 @@
         </div>
 
         <div class="flex flex-col gap-3">
-          <div class="flex gap-4">
+          <div class="flex flex-wrap gap-4">
             <div class="form-control">
               <label class="label cursor-pointer justify-start gap-2">
                 <input
                   v-model="excludePrivate"
                   type="checkbox"
                   class="checkbox checkbox-sm"
+                  @change="saveFilterPreferences"
                 >
                 <span class="label-text">Exclude private repositories</span>
               </label>
@@ -43,8 +44,20 @@
                   v-model="excludeArchived"
                   type="checkbox"
                   class="checkbox checkbox-sm"
+                  @change="saveFilterPreferences"
                 >
                 <span class="label-text">Exclude archived repositories</span>
+              </label>
+            </div>
+            <div class="form-control">
+              <label class="label cursor-pointer justify-start gap-2">
+                <input
+                  v-model="excludeWithoutWebsite"
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  @change="saveFilterPreferences"
+                >
+                <span class="label-text">Exclude repos without website</span>
               </label>
             </div>
           </div>
@@ -171,8 +184,40 @@ const isFetching = ref(false);
 const error = ref<string | null>(null);
 const username = ref('');
 const token = ref('');
-const excludePrivate = ref(true);
-const excludeArchived = ref(true);
+
+const FILTER_PREFS_KEY = 'filter_preferences';
+
+interface FilterPreferences {
+  excludePrivate: boolean;
+  excludeArchived: boolean;
+  excludeWithoutWebsite: boolean;
+}
+
+function loadFilterPreferences(): FilterPreferences {
+  const stored = localStorage.getItem(FILTER_PREFS_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return { excludePrivate: true, excludeArchived: true, excludeWithoutWebsite: true };
+    }
+  }
+  return { excludePrivate: true, excludeArchived: true, excludeWithoutWebsite: true };
+}
+
+function saveFilterPreferences() {
+  const prefs: FilterPreferences = {
+    excludePrivate: excludePrivate.value,
+    excludeArchived: excludeArchived.value,
+    excludeWithoutWebsite: excludeWithoutWebsite.value,
+  };
+  localStorage.setItem(FILTER_PREFS_KEY, JSON.stringify(prefs));
+}
+
+const filterPrefs = loadFilterPreferences();
+const excludePrivate = ref(filterPrefs.excludePrivate);
+const excludeArchived = ref(filterPrefs.excludeArchived);
+const excludeWithoutWebsite = ref(filterPrefs.excludeWithoutWebsite);
 
 const hasSettings = computed(() => username.value.trim().length > 0);
 
@@ -193,6 +238,7 @@ async function handleFetch() {
       token: token.value || undefined,
       excludeArchived: excludeArchived.value,
       excludePrivate: excludePrivate.value,
+      excludeWithoutWebsite: excludeWithoutWebsite.value,
     });
 
     replaceAllRepositories(repos);
