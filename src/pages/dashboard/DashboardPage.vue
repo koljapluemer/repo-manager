@@ -25,18 +25,31 @@
           >Settings</RouterLink> to fetch repositories.</span>
         </div>
 
-        <div class="flex gap-2">
-          <button
-            class="btn btn-primary"
-            :disabled="isFetching || !hasSettings"
-            @click="handleFetch"
-          >
-            <RefreshCw
-              :class="{ 'animate-spin': isFetching }"
-              class="h-4 w-4"
-            />
-            {{ isFetching ? 'Fetching...' : 'Fetch Repositories' }}
-          </button>
+        <div class="flex flex-col gap-3">
+          <div class="form-control">
+            <label class="label cursor-pointer justify-start gap-2">
+              <input
+                v-model="excludeArchived"
+                type="checkbox"
+                class="checkbox checkbox-sm"
+              >
+              <span class="label-text">Exclude archived repositories</span>
+            </label>
+          </div>
+
+          <div class="flex gap-2">
+            <button
+              class="btn btn-primary"
+              :disabled="isFetching || !hasSettings"
+              @click="handleFetch"
+            >
+              <RefreshCw
+                :class="{ 'animate-spin': isFetching }"
+                class="h-4 w-4"
+              />
+              {{ isFetching ? 'Fetching...' : 'Fetch Repositories' }}
+            </button>
+          </div>
         </div>
 
         <div
@@ -155,6 +168,7 @@ const isFetching = ref(false);
 const error = ref<string | null>(null);
 const username = ref('');
 const token = ref('');
+const excludeArchived = ref(true);
 
 const hasSettings = computed(() => username.value.trim().length > 0);
 
@@ -195,6 +209,7 @@ async function handleFetch() {
     const repos = await fetchUserRepositories({
       username: username.value,
       token: token.value || undefined,
+      excludeArchived: excludeArchived.value,
     });
 
     await repositoryRepo.replaceAll(repos);
