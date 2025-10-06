@@ -1,51 +1,22 @@
-import { liveQuery, type Observable, type Table } from 'dexie';
-
-export interface SettingsRecord {
-  key: string;
-  value: string;
-}
-
 export interface GitHubSettings {
   username: string;
   token: string;
 }
 
-export type SettingsRepository = {
-  watchGitHubSettings: () => Observable<GitHubSettings>;
-  getGitHubSettings: () => Promise<GitHubSettings>;
-  updateGitHubSettings: (settings: GitHubSettings) => Promise<void>;
-};
+const GITHUB_SETTINGS_KEY = 'github_settings';
 
-const GITHUB_USERNAME_KEY = 'github.username';
-const GITHUB_TOKEN_KEY = 'github.token';
-
-export function createSettingsRepository(db: {
-  settings: Table<SettingsRecord, string>;
-}): SettingsRepository {
-  const { settings } = db;
-
-  async function getGitHubSettings(): Promise<GitHubSettings> {
-    const [username, token] = await Promise.all([
-      settings.get(GITHUB_USERNAME_KEY),
-      settings.get(GITHUB_TOKEN_KEY),
-    ]);
-
-    return {
-      username: username?.value || '',
-      token: token?.value || '',
-    };
+export function getGitHubSettings(): GitHubSettings {
+  const stored = localStorage.getItem(GITHUB_SETTINGS_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return { username: '', token: '' };
+    }
   }
+  return { username: '', token: '' };
+}
 
-  return {
-    watchGitHubSettings(): Observable<GitHubSettings> {
-      return liveQuery(() => getGitHubSettings());
-    },
-    getGitHubSettings,
-    async updateGitHubSettings(gitHubSettings: GitHubSettings) {
-      await settings.bulkPut([
-        { key: GITHUB_USERNAME_KEY, value: gitHubSettings.username.trim() },
-        { key: GITHUB_TOKEN_KEY, value: gitHubSettings.token.trim() },
-      ]);
-    },
-  };
+export function updateGitHubSettings(settings: GitHubSettings): void {
+  localStorage.setItem(GITHUB_SETTINGS_KEY, JSON.stringify(settings));
 }

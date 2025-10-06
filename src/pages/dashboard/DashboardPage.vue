@@ -152,16 +152,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Settings, RefreshCw, Star, GitFork } from 'lucide-vue-next';
 
-import { useSettingsRepository, useRepositoryRepository } from '../../app/providers';
+import { getGitHubSettings } from '../../entities/settings';
+import { getAllRepositories, replaceAllRepositories, type RepositoryRecord } from '../../entities/repository';
 import { fetchUserRepositories, GitHubApiError } from '../../features/github-api';
-import type { RepositoryRecord } from '../../entities/repository';
-
-const settingsRepo = useSettingsRepository();
-const repositoryRepo = useRepositoryRepository();
 
 const repositories = ref<RepositoryRecord[]>([]);
 const isFetching = ref(false);
@@ -172,33 +169,11 @@ const excludeArchived = ref(true);
 
 const hasSettings = computed(() => username.value.trim().length > 0);
 
-let settingsSubscription: { unsubscribe: () => void } | null = null;
-let repositoriesSubscription: { unsubscribe: () => void } | null = null;
-
 onMounted(() => {
-  settingsSubscription = settingsRepo.watchGitHubSettings().subscribe({
-    next: (settings) => {
-      username.value = settings.username;
-      token.value = settings.token;
-    },
-    error: (err) => {
-      console.error('Settings subscription error:', err);
-    },
-  });
-
-  repositoriesSubscription = repositoryRepo.watchAll().subscribe({
-    next: (repos) => {
-      repositories.value = repos;
-    },
-    error: (err) => {
-      console.error('Repositories subscription error:', err);
-    },
-  });
-});
-
-onUnmounted(() => {
-  settingsSubscription?.unsubscribe();
-  repositoriesSubscription?.unsubscribe();
+  const settings = getGitHubSettings();
+  username.value = settings.username;
+  token.value = settings.token;
+  repositories.value = getAllRepositories();
 });
 
 async function handleFetch() {
@@ -212,7 +187,8 @@ async function handleFetch() {
       excludeArchived: excludeArchived.value,
     });
 
-    await repositoryRepo.replaceAll(repos);
+    replaceAllRepositories(repos);
+    repositories.value = repos;
   } catch (err) {
     if (err instanceof GitHubApiError) {
       error.value = err.message;

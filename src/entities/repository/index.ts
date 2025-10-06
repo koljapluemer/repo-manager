@@ -1,5 +1,3 @@
-import { liveQuery, type Observable, type Table } from 'dexie';
-
 export interface RepositoryRecord {
   id: string;
   name: string;
@@ -14,31 +12,24 @@ export interface RepositoryRecord {
   updatedAt: string;
 }
 
-export type RepositoryRepository = {
-  watchAll: () => Observable<RepositoryRecord[]>;
-  getAll: () => Promise<RepositoryRecord[]>;
-  replaceAll: (repositories: RepositoryRecord[]) => Promise<void>;
-  clear: () => Promise<void>;
-};
+const REPOSITORIES_KEY = 'repositories';
 
-export function createRepositoryRepository(db: {
-  repositories: Table<RepositoryRecord, string>;
-}): RepositoryRepository {
-  const { repositories } = db;
+export function getAllRepositories(): RepositoryRecord[] {
+  const stored = localStorage.getItem(REPOSITORIES_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
-  return {
-    watchAll(): Observable<RepositoryRecord[]> {
-      return liveQuery(() => repositories.orderBy('updatedAt').reverse().toArray());
-    },
-    getAll() {
-      return repositories.orderBy('updatedAt').reverse().toArray();
-    },
-    async replaceAll(repos: RepositoryRecord[]) {
-      await repositories.clear();
-      await repositories.bulkAdd(repos);
-    },
-    clear() {
-      return repositories.clear();
-    },
-  };
+export function replaceAllRepositories(repositories: RepositoryRecord[]): void {
+  localStorage.setItem(REPOSITORIES_KEY, JSON.stringify(repositories));
+}
+
+export function clearRepositories(): void {
+  localStorage.removeItem(REPOSITORIES_KEY);
 }

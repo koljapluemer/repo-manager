@@ -39,18 +39,11 @@
         <div class="flex gap-2">
           <button
             class="btn btn-primary"
-            :disabled="isSaving || !username"
+            :disabled="!username"
             @click="handleSave"
           >
-            {{ isSaving ? 'Saving...' : 'Save' }}
+            Save
           </button>
-        </div>
-
-        <div
-          v-if="error"
-          class="alert alert-error"
-        >
-          <span>{{ error }}</span>
         </div>
 
         <div
@@ -61,156 +54,32 @@
         </div>
       </div>
     </section>
-
-    <section class="card bg-base-100 shadow">
-      <div class="card-body space-y-4">
-        <h2 class="card-title text-lg font-semibold">
-          Cloud Sync
-        </h2>
-        <p class="text-sm text-base-content/70">
-          Log in to sync your settings and repositories across devices.
-        </p>
-
-        <div
-          v-if="isLoggedIn"
-          class="alert alert-success"
-        >
-          <span class="font-medium">Logged in as:</span>
-          <span>{{ userName }}</span>
-        </div>
-
-        <div
-          v-else
-          class="alert alert-info"
-        >
-          <span>Not logged in. Your data is stored locally only.</span>
-        </div>
-
-        <div class="flex gap-2">
-          <button
-            v-if="!isLoggedIn"
-            class="btn btn-primary"
-            :disabled="isLoading"
-            @click="handleLogin"
-          >
-            {{ isLoading ? 'Loading...' : 'Log in' }}
-          </button>
-          <button
-            v-else
-            class="btn btn-ghost"
-            :disabled="isLoading"
-            @click="handleLogout"
-          >
-            {{ isLoading ? 'Loading...' : 'Log out' }}
-          </button>
-        </div>
-
-        <div
-          v-if="cloudError"
-          class="alert alert-error"
-        >
-          <span>{{ cloudError }}</span>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted } from 'vue';
 
-import { useDatabase, useSettingsRepository } from '../../app/providers';
-
-const db = useDatabase();
-const settingsRepo = useSettingsRepository();
+import { getGitHubSettings, updateGitHubSettings } from '../../entities/settings';
 
 const username = ref('');
 const token = ref('');
-const isSaving = ref(false);
-const error = ref<string | null>(null);
 const successMessage = ref<string | null>(null);
 
-const isLoggedIn = ref(false);
-const userName = ref('');
-const isLoading = ref(false);
-const cloudError = ref<string | null>(null);
-
-let userSubscription: { unsubscribe: () => void } | null = null;
-let settingsSubscription: { unsubscribe: () => void } | null = null;
-
 onMounted(() => {
-  // Subscribe to settings
-  settingsSubscription = settingsRepo.watchGitHubSettings().subscribe({
-    next: (settings) => {
-      username.value = settings.username;
-      token.value = settings.token;
-    },
-    error: (err) => {
-      console.error('Settings subscription error:', err);
-    },
-  });
-
-  // Subscribe to currentUser observable
-  userSubscription = db.cloud.currentUser.subscribe({
-    next: (user) => {
-      isLoggedIn.value = user?.isLoggedIn ?? false;
-      userName.value = user?.name ?? '';
-    },
-    error: (err) => {
-      console.error('User subscription error:', err);
-    },
-  });
+  const settings = getGitHubSettings();
+  username.value = settings.username;
+  token.value = settings.token;
 });
 
-onUnmounted(() => {
-  settingsSubscription?.unsubscribe();
-  userSubscription?.unsubscribe();
-});
-
-async function handleSave() {
-  isSaving.value = true;
-  error.value = null;
-  successMessage.value = null;
-
-  try {
-    await settingsRepo.updateGitHubSettings({
-      username: username.value,
-      token: token.value,
-    });
-    successMessage.value = 'Settings saved successfully';
-    setTimeout(() => {
-      successMessage.value = null;
-    }, 3000);
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to save settings';
-  } finally {
-    isSaving.value = false;
-  }
-}
-
-async function handleLogin() {
-  isLoading.value = true;
-  cloudError.value = null;
-
-  try {
-    await db.cloud.login();
-  } catch (err) {
-    cloudError.value = err instanceof Error ? err.message : 'Failed to log in';
-  } finally {
-    isLoading.value = false;
-  }
-}
-
-async function handleLogout() {
-  isLoading.value = true;
-  cloudError.value = null;
-
-  try {
-    await db.cloud.logout();
-  } catch (err) {
-    cloudError.value = err instanceof Error ? err.message : 'Failed to log out';
-  } finally {
-    isLoading.value = false;
-  }
+function handleSave() {
+  updateGitHubSettings({
+    username: username.value.trim(),
+    token: token.value.trim(),
+  });
+  successMessage.value = 'Settings saved successfully';
+  setTimeout(() => {
+    successMessage.value = null;
+  }, 3000);
 }
 </script>
